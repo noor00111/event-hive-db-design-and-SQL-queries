@@ -1,38 +1,48 @@
-CREATE TABLE users (
-    id SERIAL PRIMARY KEY,
-    name VARCHAR(150) NOT NULL,
-    email VARCHAR(255) UNIQUE NOT NULL,
-    password VARCHAR(255) NOT NULL,
-    role VARCHAR(100) NOT NULL CHECK (role IN ('attendee', 'organzer'))
-        DEFAULT 'attendee',
-    created_at TIMESTAMP NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
-);
+-- Query 1
+select 
+  b.id as booking_id,
+  u.name as attendee_name,
+  e.id as event_id,
+  e.title as event_title,
+  b.tickets_booked,
+  b.total_price,
+  b.status from bookings as b
+  inner join users as u on b.attendee_id = u.id
+  inner join events as e on b.event_id = e.id
+order by b.id asc;
 
-CREATE TABLE events (
-    id SERIAL PRIMARY KEY,
-    title VARCHAR(255) NOT NULL,
-    description TEXT NOT NULL,
-    category VARCHAR(100) NOT NULL,
-    date TIMESTAMP NOT NULL,
-    location VARCHAR(150) NOT NULL,
-    total_seats INTEGER NOT NULL CHECK (total_seats > 0),
-    available_seats INTEGER NOT NULL
-        CHECK (available_seats >= 0 AND available_seats <= total_seats),
-    price NUMERIC(10, 2) NOT NULL CHECK (price >= 0),
-    organizer_id INTEGER NOT NULL REFERENCES users(id), 
-    created_at TIMESTAMP NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
-);
 
-CREATE TABLE bookings (
-    id SERIAL PRIMARY KEY,
-    event_id INTEGER NOT NULL REFERENCES events(id),
-    attendee_id INTEGER NOT NULL REFERENCES users(id),
-    tickets_booked INTEGER NOT NULL CHECK (tickets_booked >= 1),
-    total_price NUMERIC(10, 2) NOT NULL CHECK (total_price >= 0),
-    status VARCHAR(100) NOT NULL DEFAULT 'confirmed'
-        CHECK(status IN ('confirmed', 'cancelled')),
-    created_at TIMESTAMP NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
-);
+-- Query 2
+select id as event_id, title, category from events
+where not exists (
+  select 1 from bookings where bookings.event_id = events.id
+  ) order by events.id asc;
+
+
+-- Query 3
+select 
+  e.id as event_id, 
+  e.title as title, 
+  e.available_seats as available_seats, 
+  e.price as price 
+  from events as e
+where e.category = 'tech' 
+  and e.available_seats >= 1 
+  and e.date >= '2027-02-01 09:00:00+06'
+order by e.date asc, e.id asc;
+
+
+-- Query 4
+select 
+  e.id as event_id, 
+  e.title as title,
+  count(b.id) as confirmed_bookings,
+  sum(b.tickets_booked) as tickets_sold,
+  sum(b.total_price) as revenue
+  from events as e
+  inner join bookings as b on e.id = b.event_id
+where b.status = 'confirmed'
+group by e.id, e.title
+having count(b.id) > 2
+order by revenue desc, event_id asc;
+
